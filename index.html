@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OCR Neural Network - Digit Recognition</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            color: white;
+            font-size: 2.5em;
+            margin-bottom: 30px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .panel {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+        }
+
+        .canvas-container {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        #drawingCanvas {
+            border: 3px solid #667eea;
+            border-radius: 10px;
+            cursor: crosshair;
+            background: white;
+            touch-action: none;
+        }
+
+        .preview-canvas {
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            margin-top: 10px;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-top: 20px;
+        }
+
+        button {
+            padding: 12px 24px;
+            font-size: 16px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 600;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #48bb78;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #38a169;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(72, 187, 120, 0.4);
+        }
+
+        .btn-danger {
+            background: #f56565;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #e53e3e;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        .result-box {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 10px;
+            text-align: center;
+            margin: 20px 0;
+            min-height: 150px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .result-digit {
+            font-size: 5em;
+            font-weight: bold;
+            margin: 10px 0;
+            text-shadow: 3px 3px 6px rgba(0,0,0,0.3);
+        }
+
+        .result-confidence {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+
+        .probabilities {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .prob-item {
+            background: #f7fafc;
+            padding: 10px;
+            border-radius: 8px;
+            text-align: center;
+            border: 2px solid transparent;
+            transition: all 0.3s;
+        }
+
+        .prob-item.highest {
+            border-color: #667eea;
+            background: #e9f0ff;
+        }
+
+        .prob-digit {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .prob-value {
+            font-size: 0.9em;
+            color: #666;
+            margin-top: 5px;
+        }
+
+        .prob-bar {
+            height: 6px;
+            background: #e2e8f0;
+            border-radius: 3px;
+            margin-top: 5px;
+            overflow: hidden;
+        }
+
+        .prob-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            transition: width 0.5s;
+        }
+
+        .training-section {
+            background: #f7fafc;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+        }
+
+        .training-controls {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .training-controls input {
+            padding: 8px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            font-size: 16px;
+            width: 80px;
+        }
+
+        .training-data {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 15px;
+            max-height: 200px;
+            overflow-y: auto;
+            padding: 10px;
+            background: white;
+            border-radius: 5px;
+        }
+
+        .training-item {
+            background: #667eea;
+            color: white;
+            padding: 5px 12px;
+            border-radius: 5px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .training-item button {
+            background: rgba(255,255,255,0.3);
+            color: white;
+            padding: 2px 8px;
+            font-size: 12px;
+            border-radius: 3px;
+        }
+
+        .status-message {
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+            font-weight: 500;
+        }
+
+        .status-success {
+            background: #c6f6d5;
+            color: #22543d;
+            border: 2px solid #48bb78;
+        }
+
+        .status-error {
+            background: #fed7d7;
+            color: #742a2a;
+            border: 2px solid #f56565;
+        }
+
+        .status-info {
+            background: #bee3f8;
+            color: #2c5282;
+            border: 2px solid #4299e1;
+        }
+
+        .instructions {
+            background: #fef5e7;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #f39c12;
+            margin-bottom: 20px;
+        }
+
+        .instructions h3 {
+            color: #f39c12;
+            margin-bottom: 10px;
+        }
+
+        .instructions ul {
+            margin-left: 20px;
+        }
+
+        .instructions li {
+            margin: 5px 0;
+            color: #666;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+
+            h1 {
+                font-size: 1.8em;
+            }
+
+            .probabilities {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            #drawingCanvas {
+                max-width: 100%;
+            }
+        }
+
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🤖 Neural Network Digit Recognition</h1>
+
+        <div class="instructions">
+            <h3>📝 How to Use:</h3>
+            <ul>
+                <li>Draw a digit (0-9) in the canvas on the left</li>
+                <li>Click "Predict" to recognize the digit</li>
+                <li>Add training samples by drawing and selecting the correct digit</li>
+                <li>Train the model with your custom data</li>
+            </ul>
+        </div>
+
+        <div class="main-content">
+            <!-- Drawing Panel -->
+            <div class="panel">
+                <h2>✏️ Draw a Digit</h2>
+                <div class="canvas-container">
+                    <canvas id="drawingCanvas" width="280" height="280"></canvas>
+                    <div style="margin-top: 10px; color: #666;">
+                        Preview (20x20):
+                        <canvas id="previewCanvas" class="preview-canvas" width="100" height="100"></canvas>
+                    </div>
+                </div>
+
+                <div class="button-group">
+                    <button class="btn-primary" onclick="predict()">🤔 Predict</button>
+                    <button class="btn-danger" onclick="clearCanvas()">🗑️ Clear</button>
+                </div>
+
+                <!-- Training Section -->
+                <div class="training-section">
+                    <h3 style="color: #667eea; margin-bottom: 10px;">📚 Add Training Data</h3>
+                    <div class="training-controls">
+                        <label>This digit is:</label>
+                        <input type="number" id="digitLabel" min="0" max="9" value="0">
+                        <button class="btn-secondary" onclick="addTrainingData()">➕ Add Sample</button>
+                    </div>
+                    <div id="trainingData" class="training-data">
+                        <div style="color: #999; width: 100%; text-align: center;">
+                            No training samples yet
+                        </div>
+                    </div>
+                    <div class="button-group" style="margin-top: 15px;">
+                        <button class="btn-secondary" onclick="trainModel()" id="trainBtn">
+                            🎓 Train Model (<span id="sampleCount">0</span> samples)
+                        </button>
+                        <button class="btn-danger" onclick="clearTrainingData()">Clear All</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Results Panel -->
+            <div class="panel">
+                <h2>🎯 Prediction Results</h2>
+                
+                <div id="statusMessage"></div>
+
+                <div class="result-box" id="resultBox">
+                    <div style="opacity: 0.7;">Draw a digit and click Predict</div>
+                </div>
+
+                <h3 style="margin-top: 20px; color: #667eea;">Probability Distribution:</h3>
+                <div class="probabilities" id="probabilities">
+                    <!-- Probability items will be inserted here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:8000';
+        const canvas = document.getElementById('drawingCanvas');
+        const ctx = canvas.getContext('2d');
+        const previewCanvas = document.getElementById('previewCanvas');
+        const previewCtx = previewCanvas.getContext('2d');
+        
+        let isDrawing = false;
+        let trainingDataSet = [];
+
+        // Initialize canvas
+        ctx.fillStyle = 'white';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.strokeStyle = 'black';
+        ctx.lineWidth = 15;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        // Drawing event listeners
+        canvas.addEventListener('mousedown', startDrawing);
+        canvas.addEventListener('mousemove', draw);
+        canvas.addEventListener('mouseup', stopDrawing);
+        canvas.addEventListener('mouseout', stopDrawing);
+
+        // Touch events for mobile
+        canvas.addEventListener('touchstart', handleTouch);
+        canvas.addEventListener('touchmove', handleTouch);
+        canvas.addEventListener('touchend', stopDrawing);
+
+        function startDrawing(e) {
+            isDrawing = true;
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+        }
+
+        function draw(e) {
+            if (!isDrawing) return;
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            ctx.lineTo(x, y);
+            ctx.stroke();
+            updatePreview();
+        }
+
+        function stopDrawing() {
+            isDrawing = false;
+        }
+
+        function handleTouch(e) {
+            e.preventDefault();
+            const touch = e.touches[0];
+            const mouseEvent = new MouseEvent(e.type === 'touchstart' ? 'mousedown' : 'mousemove', {
+                clientX: touch.clientX,
+                clientY: touch.clientY
+            });
+            canvas.dispatchEvent(mouseEvent);
+        }
+
+        function clearCanvas() {
+            ctx.fillStyle = 'white';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            previewCtx.fillStyle = 'white';
+            previewCtx.fillRect(0, 0, previewCanvas.width, previewCanvas.height);
+            document.getElementById('resultBox').innerHTML = 
+                '<div style="opacity: 0.7;">Draw a digit and click Predict</div>';
+            updateProbabilities([]);
+        }
+
+        function updatePreview() {
+            previewCtx.fillStyle = 'white';
+            previewCtx.fillRect(0, 0, previewCanvas.width, previewCanvas.height);
+            previewCtx.drawImage(canvas, 0, 0, previewCanvas.width, previewCanvas.height);
+        }
+
+        function getImageData() {
+            // Create temporary canvas for 20x20 downsampling
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = 20;
+            tempCanvas.height = 20;
+            const tempCtx = tempCanvas.getContext('2d');
+            
+            // Draw scaled down version
+            tempCtx.drawImage(canvas, 0, 0, 20, 20);
+            
+            // Get pixel data
+            const imageData = tempCtx.getImageData(0, 0, 20, 20);
+            const pixels = [];
+            
+            // Convert to grayscale (invert so background is 0, drawing is 1)
+            for (let i = 0; i < imageData.data.length; i += 4) {
+                const r = imageData.data[i];
+                const g = imageData.data[i + 1];
+                const b = imageData.data[i + 2];
+                const gray = (r + g + b) / 3;
+                pixels.push(1 - (gray / 255)); // Invert: white bg = 0, black lines = 1
+            }
+            
+            return pixels;
+        }
+
+        async function predict() {
+            const imageData = getImageData();
+            
+            // Show loading
+            document.getElementById('resultBox').innerHTML = 
+                '<div class="spinner"></div><div>Predicting...</div>';
+            showStatus('Making prediction...', 'info');
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        predict: true,
+                        image: imageData
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    displayResult(data);
+                    showStatus('Prediction successful!', 'success');
+                } else {
+                    showStatus('Error: ' + data.error, 'error');
+                    document.getElementById('resultBox').innerHTML = 
+                        '<div style="color: #f56565;">❌ ' + data.error + '</div>';
+                }
+            } catch (error) {
+                showStatus('Connection error. Is the server running?', 'error');
+                document.getElementById('resultBox').innerHTML = 
+                    '<div style="color: #f56565;">❌ Connection Failed</div>';
+            }
+        }
+
+        function displayResult(data) {
+            const resultBox = document.getElementById('resultBox');
+            const confidence = (data.confidence * 100).toFixed(1);
+            
+            resultBox.innerHTML = `
+                <div style="opacity: 0.8;">Predicted Digit:</div>
+                <div class="result-digit">${data.result}</div>
+                <div class="result-confidence">Confidence: ${confidence}%</div>
+            `;
+
+            // Update probability distribution
+            updateProbabilities(data.probabilities);
+        }
+
+        function updateProbabilities(probs) {
+            const container = document.getElementById('probabilities');
+            
+            if (!probs || Object.keys(probs).length === 0) {
+                container.innerHTML = '';
+                return;
+            }
+
+            const maxProb = Math.max(...Object.values(probs));
+            
+            container.innerHTML = Object.keys(probs).map(digit => {
+                const prob = probs[digit];
+                const percentage = (prob * 100).toFixed(1);
+                const isHighest = prob === maxProb;
+                
+                return `
+                    <div class="prob-item ${isHighest ? 'highest' : ''}">
+                        <div class="prob-digit">${digit}</div>
+                        <div class="prob-value">${percentage}%</div>
+                        <div class="prob-bar">
+                            <div class="prob-fill" style="width: ${percentage}%"></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function addTrainingData() {
+            const imageData = getImageData();
+            const label = parseInt(document.getElementById('digitLabel').value);
+            
+            if (imageData.every(x => x === 0)) {
+                showStatus('Please draw something first!', 'error');
+                return;
+            }
+
+            trainingDataSet.push({
+                data: imageData,
+                y0: label
+            });
+
+            updateTrainingDisplay();
+            showStatus(`Added digit "${label}" to training set`, 'success');
+            clearCanvas();
+        }
+
+        function updateTrainingDisplay() {
+            const container = document.getElementById('trainingData');
+            document.getElementById('sampleCount').textContent = trainingDataSet.length;
+            
+            if (trainingDataSet.length === 0) {
+                container.innerHTML = '<div style="color: #999; width: 100%; text-align: center;">No training samples yet</div>';
+                return;
+            }
+
+            container.innerHTML = trainingDataSet.map((item, idx) => `
+                <div class="training-item">
+                    Digit: ${item.y0}
+                    <button onclick="removeTrainingData(${idx})">✕</button>
+                </div>
+            `).join('');
+        }
+
+        function removeTrainingData(index) {
+            trainingDataSet.splice(index, 1);
+            updateTrainingDisplay();
+        }
+
+        function clearTrainingData() {
+            if (confirm('Clear all training data?')) {
+                trainingDataSet = [];
+                updateTrainingDisplay();
+                showStatus('Training data cleared', 'info');
+            }
+        }
+
+        async function trainModel() {
+            if (trainingDataSet.length === 0) {
+                showStatus('Please add training samples first!', 'error');
+                return;
+            }
+
+            const trainBtn = document.getElementById('trainBtn');
+            trainBtn.disabled = true;
+            trainBtn.textContent = '🎓 Training...';
+            showStatus(`Training model with ${trainingDataSet.length} samples...`, 'info');
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        train: true,
+                        trainArray: trainingDataSet
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    showStatus('✅ Training complete! Model saved.', 'success');
+                } else {
+                    showStatus('Training error: ' + data.error, 'error');
+                }
+            } catch (error) {
+                showStatus('Connection error. Is the server running?', 'error');
+            } finally {
+                trainBtn.disabled = false;
+                trainBtn.innerHTML = `🎓 Train Model (<span id="sampleCount">${trainingDataSet.length}</span> samples)`;
+            }
+        }
+
+        function showStatus(message, type) {
+            const statusDiv = document.getElementById('statusMessage');
+            statusDiv.className = `status-message status-${type}`;
+            statusDiv.textContent = message;
+            statusDiv.style.display = 'block';
+
+            setTimeout(() => {
+                statusDiv.style.display = 'none';
+            }, 5000);
+        }
+
+        // Initialize probability display
+        updateProbabilities({});
+    </script>
+</body>
+</html>
